@@ -2,7 +2,7 @@
 
 Collects UK Data / ML job postings every day from **Adzuna** and **Reed**, stores them in Postgres, and (in later weeks) enriches them with an LLM, analyses them, predicts salaries, and answers questions via RAG.
 
-> **Status:** Week 1: data collection ✅ · Week 2: LLM enrichment 🚧
+> **Status:** Week 1 collection ✅ · Week 2 LLM enrichment ✅ (eval in progress) · Week 3 analysis & dashboard ✅
 
 ## Architecture (Week 1)
 
@@ -53,6 +53,19 @@ python -m jobsintel.evaluate sample --n 50       # make the labelling set
 python -m jobsintel.evaluate score               # precision / recall / accuracy report
 ```
 
+## Week 3: analysis & dashboard
+
+Cleaning rules live in SQL views (`sql/003_analysis.sql`) so every number uses the same definitions:
+
+- `jobs_clean` drops paid **training-course adverts** (e.g. "fees apply", "job guaranteed or your money back") and **repeat postings** of the same advert.
+- `jobs_analysis` = clean + LLM fields + a trustworthy salary (annual, employer-stated, never Adzuna's estimate).
+- `v_skill_demand`, `v_role_summary`, `v_salary_by_location`, `v_skill_salary_premium` answer the main questions.
+
+```bash
+python -m jobsintel.insights          # writes reports/insights.md with key findings
+streamlit run dashboard/app.py        # interactive dashboard (filters, top skills, salaries, "which jobs want my skills?")
+```
+
 ## Setup
 
 1. **API keys** (free)
@@ -92,7 +105,7 @@ FROM collection_runs ORDER BY started_at DESC LIMIT 10;
 - [x] Week 1: collection
 - [x] Week 2: LLM enrichment (skills, seniority, remote, visa)
 - [ ] Week 2: 50-job labelled eval set + report
-- [ ] Week 3: SQL analysis + dashboard
+- [x] Week 3: SQL analysis + dashboard
 - [ ] Week 4: salary model (baseline → LightGBM, SHAP, MLflow)
 - [ ] Week 5: RAG chatbot + CV matching
 - [ ] Week 6: FastAPI, Docker, deploy, CI/CD

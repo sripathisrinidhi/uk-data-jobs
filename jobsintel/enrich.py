@@ -11,6 +11,7 @@ import argparse
 import json
 import logging
 import sys
+import time
 from dataclasses import dataclass
 
 from pydantic import ValidationError
@@ -118,10 +119,14 @@ class RunStats:
 
 
 def enrich_jobs(jobs: list[dict], client: GeminiClient, repo, settings: Settings,
-                show: bool = False) -> RunStats:
+                show: bool = False, max_minutes: float | None = None, clock=time.monotonic) -> RunStats:
     stats = RunStats()
     consecutive_errors = 0
+    deadline = clock() + max_minutes * 60 if max_minutes else None
     for i, job in enumerate(jobs, 1):
+        if deadline and clock() > deadline:
+            log.info("time budget of %s min reached, stopping (rest will be done next run)", max_minutes)
+            break
         try:
             ext, result = extract_one(client, job)
         except (LLMError, ValidationError) as exc:
@@ -157,6 +162,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--show", action="store_true", help="print each extraction")
     ap.add_argument("--stats", action="store_true")
     ap.add_argument("--list-models", action="store_true")
+    ap.add_argument("--max-minutes", type=float, help="stop cleanly after this long (used in CI)")
     args = ap.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -185,7 +191,7 @@ def main(argv: list[str] | None = None) -> int:
 
     jobs = repo.pending(args.limit, only_full=not args.include_snippets)
     log.info("%d jobs to enrich (model %s, prompt %s)", len(jobs), settings.gemini_model, PROMPT_VERSION)
-    stats = enrich_jobs(jobs, client, repo, settings, show=args.show)
+    stats = enrich_jobs(jobs, client, repo, settings, show=args.show, max_minutes=args.max_minutes)
     return 1 if jobs and stats.ok == 0 else 0
 
 

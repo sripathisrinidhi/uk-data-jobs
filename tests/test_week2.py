@@ -211,3 +211,11 @@ def test_label_rejects_number_as_skills():
     answers = iter(["0", "Python", "", "7", "4", "3", "7"])
     label_rows(rows, {1: {"description": ""}}, lambda r: None, ask=lambda p: next(answers), show=lambda *a: None)
     assert rows[0]["skills"] == "Python"
+
+
+def test_enrich_stops_at_time_budget():
+    ticks = iter([0, 10, 70, 130])  # seconds: start, job1 check, job2 check, job3 check
+    repo = FakeRepo()
+    stats = enrich_jobs([{**JOB, "id": i} for i in range(3)], FakeClient([GOOD] * 3), repo, Settings(),
+                        max_minutes=1, clock=lambda: next(ticks))
+    assert stats.ok == 1

@@ -17,12 +17,23 @@ from jobsintel.config import Settings  # noqa: E402
 st.set_page_config(page_title="UK Data Jobs Intelligence", page_icon="📊", layout="wide")
 
 
+SECRETS_PROBLEM = None
+
+
 def _dsn() -> str | None:
+    global SECRETS_PROBLEM
     try:
         if "DATABASE_URL" in st.secrets:  # Streamlit Cloud
-            return st.secrets["DATABASE_URL"]
-    except Exception:
-        pass
+            return str(st.secrets["DATABASE_URL"]).strip()
+        keys = list(st.secrets.keys())
+        if keys:
+            SECRETS_PROBLEM = (f"Secrets found ({', '.join(keys)}) but no key named DATABASE_URL. "
+                               "The line must start with: DATABASE_URL = \"postgresql://...\"")
+    except FileNotFoundError:
+        pass  # running locally without secrets.toml
+    except Exception as exc:
+        SECRETS_PROBLEM = (f"Could not read Secrets ({type(exc).__name__}). Check the format: one line, "
+                           "DATABASE_URL = \"postgresql://...\" with double quotes.")
     return Settings().database_url or os.getenv("DATABASE_URL")
 
 
@@ -42,7 +53,8 @@ def load() -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 if not _dsn():
-    st.error("DATABASE_URL is not set. Add it to your .env file.")
+    st.error(SECRETS_PROBLEM or "DATABASE_URL is not set. Locally: add it to .env. "
+             "On Streamlit Cloud: Manage app → Settings → Secrets.")
     st.stop()
 
 jobs, daily = load()

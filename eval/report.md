@@ -6,10 +6,10 @@ Model: `gemini-flash-lite-latest` · Jobs scored: **50**
 
 | Precision | Recall | F1 | TP | FP | FN |
 |---|---|---|---|---|---|
-| 43.6% | 90.1% | 58.7% | 136 | 176 | 15 |
+| 60.6% | 84.6% | 70.6% | 209 | 136 | 38 |
 
-- Most often **missed** (in label, not extracted): Machine Learning (5), Azure (3), SQL (2), Looker (1), LLMs (1), Go (1), PythonPython (1), Databricks (1)
-- Most often **extra** (extracted, not in label): CI/CD (9), APIs (5), Statistics (5), LLMs (4), LangGraph (4), MLOps (4), NumPy (3), MLflow (3), Computer Vision (3), DAX (3)
+- Most often **missed** (in label, not extracted): Machine Learning (6), CI/CD (4), APIs (4), LLMs (4), RAG (3), MLOps (3), Azure (3), Statistics (3), Generative AI (2), Looker (1)
+- Most often **extra** (extracted, not in label): Google Analytics (2), Streamlit (2), GitHub Copilot (2), GCP (2), Infrastructure as Code (2), ELT (2), ETL (2), GitHub (2), FastAPI (2), DevOps (2)
 
 ## Other fields
 

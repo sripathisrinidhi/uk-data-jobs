@@ -2,7 +2,7 @@
 
 Collects UK Data / ML job postings every day from **Adzuna** and **Reed**, stores them in Postgres, and (in later weeks) enriches them with an LLM, analyses them, predicts salaries, and answers questions via RAG.
 
-> **Status:** Week 1 collection ✅ · Week 2 LLM enrichment ✅ (eval in progress) · Week 3 analysis & dashboard ✅
+> **Status:** Week 1 collection ✅ · Week 2 LLM enrichment ✅ (eval ✅) · Week 3 analysis & dashboard ✅
 
 ## Architecture (Week 1)
 
@@ -50,8 +50,13 @@ python -m jobsintel.enrich --limit 3 --show      # try a few
 python -m jobsintel.enrich --limit 200           # batch (also runs daily in GitHub Actions)
 python -m jobsintel.enrich --stats               # tokens, cost per 1,000 jobs, coverage
 python -m jobsintel.evaluate sample --n 50       # make the labelling set
+streamlit run dashboard/label_app.py             # label in the browser (flags answers that contradict the advert)
 python -m jobsintel.evaluate score               # precision / recall / accuracy report
 ```
+
+**Results** (`gemini-flash-lite-latest`, 50 jobs): skills recall **90%**, precision 44% (F1 59%; the model adds
+related skills such as CI/CD, APIs and Statistics); experience years **92%**, visa **88%**, role type **82%**,
+work mode **78%**, seniority **62%**. Full error list in [`eval/report.md`](eval/report.md).
 
 ## Week 3: analysis & dashboard
 
@@ -104,7 +109,7 @@ FROM collection_runs ORDER BY started_at DESC LIMIT 10;
 
 - [x] Week 1: collection
 - [x] Week 2: LLM enrichment (skills, seniority, remote, visa)
-- [ ] Week 2: 50-job labelled eval set + report
+- [x] Week 2: 50-job labelled eval set + report
 - [x] Week 3: SQL analysis + dashboard
 - [ ] Week 4: salary model (baseline → LightGBM, SHAP, MLflow)
 - [ ] Week 5: RAG chatbot + CV matching

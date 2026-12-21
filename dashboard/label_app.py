@@ -54,14 +54,41 @@ TITLE_ROLE = [(r"data engineer", "data_engineer"), (r"data scientist", "data_sci
               (r"analytics engineer", "analytics_engineer"), (r"analyst", "data_analyst")]
 
 
+SENIORITY_RULES = ("**Seniority rulebook** (same rules as the LLM prompt): "
+                   "1) the title/advert names this role's level: Intern/Internship/Placement → intern; "
+                   "Trainee/Graduate/Apprentice/Junior → junior; Head of/Director/VP/people Manager → manager; "
+                   "Lead/Principal/Staff → lead; Senior → senior. "
+                   "2) no level named → minimum years: 0–1 junior, 2–4 mid, 5+ senior. "
+                   "3) otherwise unknown (\"experienced\" alone is not a level).")
+YEARS_RE = r"\b(\d{1,2})\s*\+?\s*(?:-|to)?\s*\d*\s*years?['’]?\s*(?:of\s+)?(?:[\w/-]+\s+){0,4}experience"
+
+
+def seniority_rule(title: str, text: str) -> tuple[str, str] | None:
+    """What the rulebook says, from the title first, then the years. None = can't tell by keywords."""
+    t = title.lower()
+    for pat, level in [(r"\b(intern|internship|placement)\b", "intern"),
+                       (r"\b(trainee|graduate|apprentice|junior|entry[- ]level)\b", "junior"),
+                       (r"\b(head of|director|vp|vice president)\b", "manager"),
+                       (r"\b(lead|principal|staff)\b", "lead"),
+                       (r"\b(senior|sr\.?)\b", "senior")]:
+        if re.search(pat, t):
+            return level, f"title says “{re.search(pat, t).group(0)}”"
+    if re.search(r"\bmanager\b", t):
+        return None  # people manager or product/project manager: needs reading
+    m = re.search(YEARS_RE, (text or "").lower())
+    if m and int(m.group(1)) <= 15:
+        y = int(m.group(1))
+        return ("junior" if y <= 1 else "mid" if y <= 4 else "senior"), f"advert asks for {y}+ years"
+    return None
+
+
 def sanity_warnings(title: str, text: str, skills: str, answers: dict) -> list[str]:
     """Answers that disagree with obvious words in the title or advert. Keyword checks only."""
     t, d, warn = title.lower(), (text or "").lower(), []
     sen = answers.get("seniority")
-    if re.search(r"\b(senior|sr\.?|lead|principal|head of|manager|director)\b", t) and sen in {"intern", "junior", "unknown"}:
-        warn.append(f"Title says **{title}** but seniority is `{sen}`.")
-    if re.search(r"\b(trainee|graduate|intern|junior)\b", t) and sen in {"senior", "lead", "manager", "unknown"}:
-        warn.append(f"Title says **{title}** but seniority is `{sen}`.")
+    expect = seniority_rule(title, text)
+    if sen and expect and sen != expect[0]:
+        warn.append(f"Seniority is `{sen}`, but the rulebook gives `{expect[0]}` ({expect[1]}).")
     if answers.get("role_family") == "other":
         hit = next((fam for pat, fam in TITLE_ROLE if re.search(pat, t)), None)
         if hit:
@@ -221,6 +248,8 @@ with right:
             cur = (row.get(key) or "").strip().lower()
             answers[key] = st.radio(f"{3 + LABEL_KEYS.index(key)}) {NICE[key]}", opts, horizontal=True,
                                     index=opts.index(cur) if cur in opts else None, key=f"{key}_{row['job_id']}")
+            if key == "seniority":
+                st.caption(SENIORITY_RULES)
         notes = st.text_input("Notes (optional)", value=row.get("notes", ""))
         submitted = st.form_submit_button("💾 Save & next", type="primary", use_container_width=True)
 

@@ -11,7 +11,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v2"  # v2: explicit seniority rulebook
 MAX_DESCRIPTION_CHARS = 6000
 
 Seniority = Literal["intern", "junior", "mid", "senior", "lead", "manager", "unknown"]
@@ -113,9 +113,16 @@ Fields:
   and generic words like "data" or "analytics".
 - experience_years_min: the minimum years of experience required, as an integer
   ("3+ years" -> 3, "2-4 years" -> 2). null if not stated.
-- seniority: from the title and text. "Graduate"/"entry level" -> junior,
-  "Senior" -> senior, "Lead"/"Principal"/"Staff" -> lead, "Head of"/"Manager" -> manager.
-  No signal -> unknown.
+- seniority: apply these rules in order and stop at the first that matches.
+  1. Title or text names the level of THIS role (not of colleagues or stakeholders):
+     "Intern"/"Internship"/"Placement" -> intern;
+     "Trainee"/"Graduate"/"Apprentice"/"Junior"/"Entry level" -> junior;
+     "Head of"/"Director"/"VP"/"Manager" of a team -> manager;
+     "Lead"/"Principal"/"Staff" -> lead; "Senior"/"Sr" -> senior.
+     A product, project or account manager who does not manage people -> senior if titled
+     "Senior", else use rule 2.
+  2. No level named: use the minimum years required: 0-1 -> junior, 2-4 -> mid, 5 or more -> senior.
+  3. Otherwise unknown. Words like "experienced" or "talented" alone are NOT a level.
 - work_mode: remote, hybrid (any mix of office and home), onsite, or unknown.
 - visa_sponsorship: "yes" only if sponsorship is offered or available; "no" if the advert
   says no sponsorship / must already have the right to work in the UK; otherwise unknown.

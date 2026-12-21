@@ -32,7 +32,23 @@ NICE = {"seniority": "Seniority", "work_mode": "Work mode",
 TECH_TERMS = ["Python", "SQL", "R", "AWS", "Azure", "GCP", "Excel", "Power BI", "Tableau", "Spark",
               "Databricks", "Snowflake", "dbt", "Airflow", "Kafka", "Docker", "Kubernetes", "Terraform",
               "Java", "Scala", "C#", "JavaScript", "TypeScript", "Go", "pandas", "PyTorch", "TensorFlow",
-              "scikit-learn", "Machine Learning", "LLM", "Git", "Linux", "Looker", "BigQuery"]
+              "scikit-learn", "Machine Learning", "LLMs", "Git", "Linux", "Looker", "BigQuery",
+              "CI/CD", "APIs", "Statistics", "MLOps", "MLflow", "LangGraph", "LangChain", "NumPy",
+              "DAX", "Computer Vision", "NLP", "Deep Learning", "RAG", "Generative AI", "Hugging Face",
+              "PostgreSQL", "MySQL", "SageMaker", "Redshift", "A/B Testing", "Jenkins", "GitHub Actions"]
+TERM_PATTERNS = {"R": r"python\s*(?:,|/|and|or)\s*r(?![\w&])|(?<![\w])r\s*(?:,|/|and|or)\s*python|r programming|rstudio",
+                 "Go": r"golang|(?<![\w])go (?:programming|language|developer)",
+                 "CI/CD": r"ci\s*/\s*cd|continuous integration", "APIs": r"(?<![\w])apis?(?![\w])",
+                 "Statistics": r"statistic", "LLMs": r"(?<![\w])llms?(?![\w])|large language model",
+                 "Generative AI": r"generative ai|gen ?ai", "Machine Learning": r"machine learning",
+                 "Deep Learning": r"deep learning", "Computer Vision": r"computer vision",
+                 "A/B Testing": r"a/b test", "Hugging Face": r"hugging ?face"}
+
+
+def tech_in_advert(text: str) -> list[str]:
+    d = (text or "").lower()
+    return [s for s in TECH_TERMS
+            if re.search(TERM_PATTERNS.get(s, rf"(?<![\w#+]){re.escape(s.lower())}(?![\w#+])"), d)]
 TITLE_ROLE = [(r"data engineer", "data_engineer"), (r"data scientist", "data_scientist"),
               (r"\b(?:ml|machine learning|mlops)\b", "ml_engineer"), (r"\bai\b", "ai_engineer"),
               (r"analytics engineer", "analytics_engineer"), (r"analyst", "data_analyst")]
@@ -71,10 +87,11 @@ def sanity_warnings(title: str, text: str, skills: str, answers: dict) -> list[s
         m = re.search(r"\b(\d{1,2})\s*\+?\s*(?:-|to)?\s*\d*\s*years?['’]?\s*(?:of\s+)?(?:[\w/-]+\s+){0,4}experience", d)
         if m and int(m.group(1)) <= 15:  # "50 years' experience" is about the company, not the candidate
             warn.append(f"Years is empty, but the advert says: “{m.group(0)}”.")
-    if not skills.strip():
-        found = [s for s in TECH_TERMS if re.search(rf"(?<![\w#+]){re.escape(s.lower())}(?![\w#+])", d)]
-        if len(found) >= 2:
-            warn.append("Skills is empty, but the advert mentions: " + ", ".join(found[:10]) + ".")
+    have = {x.lower() for x in ev.split_skills(skills)} if skills.strip() else set()
+    missing = [s for s in tech_in_advert(text) if s.lower() not in have]
+    if missing and (not have or len(missing) >= 1):
+        lead = "Skills is empty" if not have else "Your skills label is missing some"
+        warn.append(f"{lead}: the advert mentions " + ", ".join(missing[:12]) + ". Add the ones it asks for.")
     return warn
 
 

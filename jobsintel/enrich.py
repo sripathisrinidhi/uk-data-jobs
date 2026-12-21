@@ -17,7 +17,8 @@ from dataclasses import dataclass
 from pydantic import ValidationError
 
 from jobsintel.config import Settings
-from jobsintel.extraction import GEMINI_SCHEMA, PROMPT_VERSION, JobExtraction, build_prompt
+from jobsintel.extraction import (GEMINI_SCHEMA, PROMPT_VERSION, JobExtraction, apply_seniority_rules,
+                                  build_prompt)
 from jobsintel.llm import GeminiClient, LLMError, LLMResult
 
 log = logging.getLogger("jobsintel.enrich")
@@ -34,7 +35,8 @@ def cost_usd(result: LLMResult, settings: Settings) -> float:
 def extract_one(client: GeminiClient, job: dict) -> tuple[JobExtraction, LLMResult]:
     prompt = build_prompt(job["title"], job.get("company"), job.get("location"), job["description"])
     result = client.generate_json(prompt, GEMINI_SCHEMA)
-    return JobExtraction.model_validate(result.data), result
+    ext = JobExtraction.model_validate(result.data)
+    return apply_seniority_rules(ext, job["title"], job["description"]), result
 
 
 class EnrichmentRepo:

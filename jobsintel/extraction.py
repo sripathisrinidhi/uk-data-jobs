@@ -11,7 +11,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-PROMPT_VERSION = "v2"  # v2: explicit seniority rulebook
+PROMPT_VERSION = "v3"  # v2: seniority rulebook in prompt; v3: rulebook also enforced in code
 MAX_DESCRIPTION_CHARS = 6000
 
 Seniority = Literal["intern", "junior", "mid", "senior", "lead", "manager", "unknown"]
@@ -145,3 +145,50 @@ def build_prompt(title: str, company: str | None, location: str | None, descript
         title=title, company=company or "unknown", location=location or "unknown",
         description=description[:MAX_DESCRIPTION_CHARS],
     )
+
+
+# ---------------- seniority rulebook, enforced in code ----------------
+# The LLM tends to guess "mid"/"senior" when an advert gives no level and no years.
+# These rules are the same ones in the prompt and in dashboard/label_app.py.
+
+TITLE_LEVELS = [
+    (r"\b(intern|internship|placement)\b", "intern"),
+    (r"\b(trainee|graduate|apprentice|junior|jnr|entry[- ]level)\b", "junior"),
+    (r"\b(head of|director|vp|vice president)\b", "manager"),
+    (r"\b(lead|principal|staff)\b", "lead"),
+    (r"\b(senior|sr\.?)\b", "senior"),
+]
+# A level named for this role inside the advert, e.g. "We are hiring a Senior Data Scientist".
+TEXT_LEVEL = re.compile(
+    r"\b(intern|trainee|graduate|apprentice|junior|entry[- ]level|senior|lead|principal|staff|head of)\s+"
+    r"(?:[\w/&+-]+\s+){0,3}(engineer|scientist|analyst|developer|architect|consultant|specialist|"
+    r"manager|programmer|role|position)s?\b", re.I)
+
+
+def title_level(title: str) -> str | None:
+    t = (title or "").lower()
+    for pat, level in TITLE_LEVELS:
+        if re.search(pat, t):
+            return level
+    return None
+
+
+def years_level(years: int | None) -> str | None:
+    if years is None:
+        return None
+    return "junior" if years <= 1 else "mid" if years <= 4 else "senior"
+
+
+def apply_seniority_rules(ext: JobExtraction, title: str, description: str) -> JobExtraction:
+    """Rule 1: a level in the title wins, then a level the advert text names for the role (the
+    model's reading is kept). Rule 2: no level -> minimum years. Rule 3: otherwise unknown."""
+    level = title_level(title)
+    if level is None and re.search(r"\bmanager\b", (title or "").lower()):
+        return ext  # people manager vs product/project manager: trust the model
+    if level is None and TEXT_LEVEL.search(description or "") and ext.seniority != "unknown":
+        return ext  # the advert names a level in its text: keep the model's reading of it
+    if level is None:
+        level = years_level(ext.experience_years_min) or "unknown"
+    if level is not None and level != ext.seniority:
+        ext = ext.model_copy(update={"seniority": level})
+    return ext

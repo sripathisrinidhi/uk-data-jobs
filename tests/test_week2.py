@@ -219,3 +219,14 @@ def test_enrich_stops_at_time_budget():
     stats = enrich_jobs([{**JOB, "id": i} for i in range(3)], FakeClient([GOOD] * 3), repo, Settings(),
                         max_minutes=1, clock=lambda: next(ticks))
     assert stats.ok == 1
+
+
+def test_seniority_rules():
+    from jobsintel.extraction import JobExtraction, apply_seniority_rules
+    e = lambda s, y=None: JobExtraction(seniority=s, experience_years_min=y)
+    assert apply_seniority_rules(e("senior"), "Lead Network Engineer", "").seniority == "lead"
+    assert apply_seniority_rules(e("intern"), "Trainee AI Engineer", "").seniority == "junior"
+    assert apply_seniority_rules(e("mid"), "Data Engineer", "Great team, hybrid.").seniority == "unknown"
+    assert apply_seniority_rules(e("unknown", 6), "Data Scientist", "").seniority == "senior"
+    assert apply_seniority_rules(e("senior"), "Neo4j Engineer", "Job Title: Senior Neo4j Engineer").seniority == "senior"
+    assert apply_seniority_rules(e("manager"), "Product Manager", "").seniority == "manager"

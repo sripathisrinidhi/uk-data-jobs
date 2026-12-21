@@ -90,8 +90,10 @@ k1, k2, k3, k4 = st.columns(4)
 k1.metric("Jobs (after filters)", f"{len(df):,}")
 med = df["salary_mid"].median()
 k2.metric("Median salary", "n/a" if pd.isna(med) else f"£{med:,.0f}", help="Employer-stated annual salaries only")
-k3.metric("Offer visa sponsorship", f"{(df['visa_sponsorship'] == 'yes').mean():.0%}",
-          help="Share of adverts that explicitly offer sponsorship")
+n_visa = int((df["visa_sponsorship"] == "yes").sum())
+k3.metric("Offer visa sponsorship", f"{n_visa / len(df):.1%}",
+          delta=f"{n_visa:,} advert{'s' if n_visa != 1 else ''}", delta_color="off",
+          help="Share of adverts that explicitly offer sponsorship. Most adverts don't mention it at all.")
 k4.metric("Remote or hybrid", f"{df['work_mode'].isin(['remote', 'hybrid']).mean():.0%}")
 
 # ---------- skills ----------

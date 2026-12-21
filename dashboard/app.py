@@ -23,18 +23,19 @@ SECRETS_PROBLEM = None
 def _dsn() -> str | None:
     global SECRETS_PROBLEM
     try:
-        if "DATABASE_URL" in st.secrets:  # Streamlit Cloud
-            return str(st.secrets["DATABASE_URL"]).strip()
+        for key in ("READER_URL", "DATABASE_URL"):  # Streamlit Cloud; READER_URL = read-only DB user
+            if key in st.secrets:
+                return str(st.secrets[key]).strip()
         keys = list(st.secrets.keys())
         if keys:
-            SECRETS_PROBLEM = (f"Secrets found ({', '.join(keys)}) but no key named DATABASE_URL. "
-                               "The line must start with: DATABASE_URL = \"postgresql://...\"")
+            SECRETS_PROBLEM = (f"Secrets found ({', '.join(keys)}) but no key named READER_URL or DATABASE_URL. "
+                               "The line must start with: READER_URL = \"postgresql://...\"")
     except FileNotFoundError:
         pass  # running locally without secrets.toml
     except Exception as exc:
         SECRETS_PROBLEM = (f"Could not read Secrets ({type(exc).__name__}). Check the format: one line, "
                            "DATABASE_URL = \"postgresql://...\" with double quotes.")
-    return Settings().database_url or os.getenv("DATABASE_URL")
+    return os.getenv("READER_URL") or Settings().database_url or os.getenv("DATABASE_URL")
 
 
 @st.cache_data(ttl=3600, show_spinner="Loading jobs from the database...")

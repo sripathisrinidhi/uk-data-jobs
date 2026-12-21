@@ -54,8 +54,9 @@ streamlit run dashboard/label_app.py             # label in the browser (flags a
 python -m jobsintel.evaluate score               # precision / recall / accuracy report
 ```
 
-**Results** (`gemini-flash-lite-latest`, 50 jobs): skills precision **61%**, recall **85%** (F1 71%);
-experience years **92%**, visa **88%**, role type **82%**, work mode **78%**, seniority **62%**. A first pass of the
+**Results** (`gemini-flash-lite-latest`, prompt v2, 50 jobs): skills precision **61%**, recall **85%** (F1 71%);
+experience years **90%**, visa **90%**, role type **78%**, work mode **78%**, seniority **70%** (62% with prompt v1,
+before a written seniority rulebook shared by the prompt and the labelling app). A first pass of the
 labels missed many skills the adverts do ask for (CI/CD, APIs, MLOps), which made the model look worse (precision 44%);
 the labelling app now flags skills mentioned in the advert but missing from the label. Full error list in [`eval/report.md`](eval/report.md).
 
